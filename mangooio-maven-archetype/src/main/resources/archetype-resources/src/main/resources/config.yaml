@@ -45,6 +45,8 @@ default:
   smtp:
     host: localhost
     port: 25
+    # true rejects a From mailbox other than smtp.from before connecting. false keeps the previous behavior
+    enforceConfiguredFrom: false
 
 # Environments configuration:
 

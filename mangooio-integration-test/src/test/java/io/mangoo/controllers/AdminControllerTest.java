@@ -3,6 +3,7 @@ package io.mangoo.controllers;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.Multimap;
+import com.icegreen.greenmail.util.GreenMail;
 import io.mangoo.Csrf;
 import io.mangoo.TestExtension;
 import io.mangoo.TestUtils;
@@ -15,12 +16,16 @@ import io.mangoo.constants.Key;
 import io.mangoo.core.Application;
 import io.mangoo.core.Config;
 import io.mangoo.models.Metrics;
+import io.mangoo.test.email.SmtpMock;
 import io.mangoo.test.http.TestRequest;
 import io.mangoo.test.http.TestResponse;
 import io.mangoo.utils.TotpUtils;
 import io.mangoo.utils.internal.MangooUtils;
 import io.undertow.util.Methods;
 import io.undertow.util.StatusCodes;
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -28,6 +33,7 @@ import java.lang.reflect.Proxy;
 import java.net.HttpCookie;
 import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -351,6 +357,97 @@ class AdminControllerTest {
     }
 
     @Test
+    void testSmtpPageOffersTheForm() {
+        //when
+        TestResponse dashboard = login().to("/@admin")
+                .withHTTPMethod(Methods.GET.toString())
+                .execute();
+        TestResponse page = login().to("/@admin/smtp")
+                .withHTTPMethod(Methods.GET.toString())
+                .execute();
+        TestResponse anonymous = TestRequest.get("/@admin/smtp")
+                .withDisabledRedirects()
+                .execute();
+
+        //then
+        assertThat(dashboard.getStatusCode(), equalTo(StatusCodes.OK));
+        assertThat(dashboard.getContent(), containsString("href=\"/@admin/smtp\""));
+        assertThat(dashboard.getContent(), not(containsString("action=\"/@admin/smtp/test\"")));
+        assertThat(page.getStatusCode(), equalTo(StatusCodes.OK));
+        assertThat(page.getContent(), containsString("action=\"/@admin/smtp/test\""));
+        assertThat(page.getContent(), containsString("name=\"recipient\""));
+        assertThat(page.getContent(), containsString("Send"));
+        assertThat(page.getContent(), containsString("localhost:3025"));
+        assertThat(page.getContent(), containsString("noreply@mangoo.local"));
+        assertThat(anonymous.getStatusCode(), equalTo(StatusCodes.FOUND));
+        assertThat(anonymous.getHeader("Location"), equalTo("/@admin/login"));
+    }
+
+    @Test
+    void testSmtpTestSendsToTheEnteredAddress() throws Exception {
+        //given
+        Application.getInstance(SmtpMock.class).start();
+        String recipient = "smtp-dashboard-" + UUID.randomUUID() + "@westeros.com";
+        HttpCookie admin = authenticate().getCookie(MangooUtils.getAdminCookieName());
+
+        //when
+        TestResponse response = postSmtpTest(admin, "  " + recipient + "  ", true);
+
+        //then
+        assertThat(response.getStatusCode(), equalTo(StatusCodes.FOUND));
+        assertThat(response.getHeader("Location"), equalTo("/@admin/smtp"));
+        assertThat(smtpPage(admin, response).getContent(), containsString("Test mail to " + recipient + " was accepted by the SMTP server."));
+        MimeMessage message = await().atMost(Duration.ofSeconds(5)).until(() -> received(recipient), notNullValue());
+        assertThat(message.getSubject(), equalTo("mangoo I/O SMTP test"));
+        assertThat(((InternetAddress) message.getFrom()[0]).getAddress(), equalTo("noreply@mangoo.local"));
+    }
+
+    @Test
+    void testSmtpTestRejectsAnInvalidAddress() {
+        //given
+        HttpCookie admin = authenticate().getCookie(MangooUtils.getAdminCookieName());
+
+        //when
+        for (String recipient : new String[] {"not-an-email", "", "ada@example.com\r\nBcc: x@y.example", "a@b.com, c@d.com"}) {
+            TestResponse response = postSmtpTest(admin, recipient, true);
+
+            //then
+            assertThat(response.getStatusCode(), equalTo(StatusCodes.FOUND));
+            assertThat(response.getHeader("Location"), equalTo("/@admin/smtp"));
+            assertThat(smtpPage(admin, response).getContent(), containsString("Enter a valid email address."));
+        }
+    }
+
+    @Test
+    void testSmtpTestRequiresCsrf() {
+        //when
+        TestResponse response = adminPost("/@admin/smtp/test", Map.of("recipient", "sansa@westeros.example"), false);
+
+        //then
+        assertThat(response.getStatusCode(), equalTo(StatusCodes.FORBIDDEN));
+    }
+
+    @Test
+    void testSmtpTestRequiresAuthentication() {
+        //given
+        Csrf csrf = TestUtils.getCsrf();
+        Multimap<String, String> parameters = ArrayListMultimap.create();
+        parameters.put("recipient", "sansa@westeros.example");
+        parameters.put(Const.CSRF_TOKEN, csrf.token());
+
+        //when
+        TestResponse response = TestRequest.post("/@admin/smtp/test")
+                .withCookie(csrf.cookie())
+                .withForm(parameters)
+                .withDisabledRedirects()
+                .execute();
+
+        //then
+        assertThat(response.getStatusCode(), equalTo(StatusCodes.FOUND));
+        assertThat(response.getHeader("Location"), equalTo("/@admin/login"));
+    }
+
+    @Test
     void testSecurityTwoFactorAuthorized() {
         //given
         TestResponse response = login().to("/@admin/security")
@@ -491,6 +588,54 @@ class AdminControllerTest {
         Matcher matcher = Pattern.compile("id=\"secret\">([^<]*)</textarea>").matcher(response.getContent());
         assertThat(matcher.find(), equalTo(true));
         assertThat(matcher.group(1), matchesPattern("[A-Z2-7]{64}"));
+    }
+
+    private TestResponse postSmtpTest(HttpCookie admin, String recipient, boolean withCsrf) {
+        Csrf csrf = TestUtils.getCsrf();
+        Multimap<String, String> parameters = ArrayListMultimap.create();
+        parameters.put("recipient", recipient);
+        if (withCsrf) {
+            parameters.put(Const.CSRF_TOKEN, csrf.token());
+        }
+
+        return TestRequest.post("/@admin/smtp/test")
+                .withCookie(csrf.cookie())
+                .withCookie(admin)
+                .withForm(parameters)
+                .withDisabledRedirects()
+                .execute();
+    }
+
+    private TestResponse smtpPage(HttpCookie admin, TestResponse posted) {
+        HttpCookie flash = posted.getCookie(Application.getInstance(Config.class).getFlashCookieName());
+        assertThat(flash, notNullValue());
+
+        return TestRequest.get("/@admin/smtp")
+                .withCookie(admin)
+                .withCookie(flash)
+                .execute();
+    }
+
+    private static MimeMessage received(String recipient) {
+        GreenMail greenMail = Application.getInstance(SmtpMock.class).getGreenMail();
+        if (greenMail == null) {
+            return null;
+        }
+        for (MimeMessage message : greenMail.getReceivedMessages()) {
+            try {
+                if (message.getAllRecipients() == null) {
+                    continue;
+                }
+                for (var address : message.getAllRecipients()) {
+                    if (address instanceof InternetAddress internetAddress && recipient.equalsIgnoreCase(internetAddress.getAddress())) {
+                        return message;
+                    }
+                }
+            } catch (MessagingException e) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private TestResponse authenticate() {

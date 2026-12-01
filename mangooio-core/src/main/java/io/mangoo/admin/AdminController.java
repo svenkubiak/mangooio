@@ -9,6 +9,9 @@ import io.mangoo.cache.CacheProvider;
 import io.mangoo.constants.*;
 import io.mangoo.core.Application;
 import io.mangoo.core.Config;
+import io.mangoo.email.Mail;
+import io.mangoo.email.PostOffice;
+import io.mangoo.enums.MailDelivery;
 import io.mangoo.exceptions.MangooHashingException;
 import io.mangoo.exceptions.MangooJwtException;
 import io.mangoo.filters.AdminFilter;
@@ -27,6 +30,7 @@ import io.mangoo.utils.internal.MangooUtils;
 import jakarta.inject.Inject;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
+import org.apache.commons.validator.routines.EmailValidator;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -40,22 +44,28 @@ import java.util.stream.Stream;
 public class AdminController {
     private static final Logger LOG = LogManager.getLogger(AdminController.class);
     private static final String ADMIN_INDEX = "/@admin";
+    private static final String ADMIN_SMTP = "/@admin/smtp";
     private static final String ADMIN_LOGIN = "/@admin/login";
     private static final String ADMIN_CACHE = "/@admin/cache";
     private static final String ADMIN_TWO_FACTOR = "/@admin/twofactor";
+    private static final int MAILBOX_LIMIT = 254;
+    private static final String TEST_MAIL_SUBJECT = "mangoo I/O SMTP test";
+    private static final String TEST_MAIL_BODY = "This message confirms that the SMTP server accepted mail from this application.";
     private final CacheProvider cacheProvider;
     private final AdminActions adminActions;
     private final Dashboard dashboard;
+    private final PostOffice postOffice;
     private final Cache cache;
     private final Config config;
 
     @Inject
-    public AdminController(Config config, CacheProvider cacheProvider, AdminActions adminActions, Dashboard dashboard) {
+    public AdminController(Config config, CacheProvider cacheProvider, AdminActions adminActions, Dashboard dashboard, PostOffice postOffice) {
         this.config = Objects.requireNonNull(config, Required.CONFIG);
         this.cache = cacheProvider.getCache(CacheName.APPLICATION);
         this.cacheProvider = Objects.requireNonNull(cacheProvider, Required.CACHE_PROVIDER);
         this.adminActions = Objects.requireNonNull(adminActions, "adminActions can not be null");
         this.dashboard = Objects.requireNonNull(dashboard, "dashboard can not be null");
+        this.postOffice = Objects.requireNonNull(postOffice, "postOffice can not be null");
     }
 
     public Response index() {
@@ -277,6 +287,35 @@ public class AdminController {
         return Response.redirect(ADMIN_INDEX);
     }
 
+    @FilterWith(CsrfFilter.class)
+    public Response sendTestMail(Form form, Flash flash) {
+        String recipient = StringUtils.trimToEmpty(form.get("recipient"));
+        if (recipient.length() > MAILBOX_LIMIT || !EmailValidator.getInstance().isValid(recipient)) {
+            flash.setError("Enter a valid email address.");
+            return Response.redirect(ADMIN_SMTP);
+        }
+
+        MailDelivery delivery = postOffice.deliver(Mail.newMail()
+                .to(recipient)
+                .subject(TEST_MAIL_SUBJECT)
+                .textMessage(TEST_MAIL_BODY));
+        reportTestMail(flash, delivery, recipient);
+
+        return Response.redirect(ADMIN_SMTP);
+    }
+
+    private static void reportTestMail(Flash flash, MailDelivery delivery, String recipient) {
+        switch (delivery) {
+            case ACCEPTED -> flash.setSuccess("Test mail to " + recipient + " was accepted by the SMTP server.");
+            case INVALID_CONFIGURED_SENDER -> flash.setError("The configured sender address is not a valid email address.");
+            case REJECTED_SENDER -> flash.setError("The test mail was rejected because its sender is not the configured address.");
+            case TIMEOUT -> flash.setError("The SMTP connection or read timed out.");
+            case AUTHENTICATION -> flash.setError("SMTP authentication failed.");
+            case REJECTED -> flash.setError("The SMTP server rejected the test mail.");
+            case MESSAGING, FAILURE -> flash.setError("The test mail could not be sent.");
+        }
+    }
+
     // Actions reach the other instances through the MessageBroker, which is only shared with persistence
     private String getScope() {
         return config.isPersistenceEnabled() ? "all instances" : "this instance";
@@ -285,6 +324,15 @@ public class AdminController {
     public Response scheduler() {
         Scheduler scheduler = Application.getInstance(Scheduler.class);
         return Response.ok().render("scheduler", scheduler).template(Template.schedulerPath());
+    }
+
+    public Response smtp() {
+        return Response.ok()
+                .render("smtpServer", config.getSmtpHost() + ":" + config.getSmtpPort())
+                .render("smtpProtocol", config.getSmtpProtocol())
+                .render("smtpFrom", config.getSmtpFrom())
+                .render("smtpAuthentication", config.isSmtpAuthentication())
+                .template(Template.smtpPath());
     }
 
     public Response security() {

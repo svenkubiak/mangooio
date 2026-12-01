@@ -210,6 +210,7 @@ Keys that you omit fall back to the defaults below. Cells marked *(none)* have n
 | `smtp.authentication` | Enable SMTP authentication | `false` |
 | `smtp.connection.timeout` | Time in **milliseconds** to wait for the SMTP connection. `0` waits forever and is rejected | `10000` |
 | `smtp.debug` | Enable SMTP debug output | `false` |
+| `smtp.enforceConfiguredFrom` | Reject a sender mailbox other than `smtp.from`. `false` keeps the previous behavior | `false` |
 | `smtp.from` | Default From address | `mangoo <noreply@mangoo.local>` |
 | `smtp.host` | SMTP host | `localhost` |
 | `smtp.password` | SMTP password | *(none)* |
@@ -220,6 +221,8 @@ Keys that you omit fall back to the defaults below. Cells marked *(none)* have n
 | `undertow.maxentitysize` | Maximum HTTP entity size in bytes | `4194304` |
 
 `smtps` and `smtptls` are the two encrypted ways to reach a mail server, and they are not interchangeable: `smtps` starts the TLS handshake before any SMTP command, which is what port 465 expects, while `smtptls` connects in cleartext and then requires STARTTLS, which is what port 587 expects. If the server does not upgrade the connection, the delivery is aborted before authentication or the message is sent. `smtp` leaves the connection in cleartext and the application refuses to start with it in prod mode; dev and test accept it because the local test server speaks plain SMTP. Every delivery gives up after `smtp.connection.timeout` milliseconds without a connection and after `smtp.read.timeout` milliseconds without a read. The defaults are 10 seconds and 30 seconds. Both configured values are written to the log when the mail session is created, and a delivery that hits either limit is logged again with the same values. A value of `0` or below is rejected at startup.
+
+`smtp.enforceConfiguredFrom` defaults to `false`, so an existing application keeps sending whatever address `from()` set. Set it to `true` when every message has to leave as the mailbox in `smtp.from`. A message that never calls `from()` still uses `smtp.from`, including its display name. A display name on `from()` and a `replyTo()` may still differ from the configured ones. A sender mailbox that differs is discarded before a connection is opened and logged at WARN with no address, recipient, or body. `From`, `Sender`, `Resent-From`, `Resent-Sender`, and `Return-Path` headers are held to the same mailbox and cannot replace it. With the option enabled, `smtp.from` has to be one email address, with or without a display name, or startup fails. An empty value fails. Leaving the key unset keeps the default `mangoo <noreply@mangoo.local>`, which is valid. The check compares the mailbox and ignores case and the display name. It does not rewrite an explicit sender that already matches.
 
 `authentication.cookie.samesitemode` and `session.cookie.samesitemode` default to `Strict`. `Lax` is the only other accepted value. Anything else, including `None`, fails startup. Flash and the locale cookie are always `Strict`. `Strict` is not sent on a cross-site navigation, such as a link from another domain. Use `Lax` when a login flow depends on that.
 

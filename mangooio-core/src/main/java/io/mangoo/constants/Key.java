@@ -84,6 +84,7 @@ public final class Key {
     public static final String SMTP_AUTHENTICATION = "smtp.authentication";
     public static final String SMTP_CONNECTION_TIMEOUT = "smtp.connection.timeout";
     public static final String SMTP_DEBUG = "smtp.debug";
+    public static final String SMTP_ENFORCE_CONFIGURED_FROM = "smtp.enforceConfiguredFrom";
     public static final String SMTP_FROM = "smtp.from";
     public static final String SMTP_HOST = "smtp.host";
     public static final String SMTP_PASSWORD = "smtp.password";

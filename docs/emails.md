@@ -26,7 +26,9 @@ Mail.newMail()
     .send();
 ```
 
-The one-argument `from(String)` accepts a bare address or the `Name <email>` format. Without `from()` the mail is sent with the default sender from `smtp.from` (`mangoo <noreply@mangoo.local>` unless configured), which may use the `Name <email>` format. Any failure while sending is logged, as sending runs on a virtual thread nobody waits for.
+The one-argument `from(String)` accepts a bare address or the `Name <email>` format. Without `from()` the mail is sent with the default sender from `smtp.from` (`mangoo <noreply@mangoo.local>` unless configured), which may use the `Name <email>` format. Any failure while sending is logged, as sending runs on a virtual thread nobody waits for. The log names the kind of failure (authentication, timeout, SMTP rejection, or another messaging failure) and the configured timeouts. It does not include the exception, the SMTP response, addresses, or the body, so an SMTP log appender cannot forward the message it just failed to send. With the admin dashboard enabled, the SMTP page sends one test message to an address you type and shows the same kind of outcome on the page. See [Administration](administration.md#smtp-test).
+
+`smtp.enforceConfiguredFrom` defaults to `false` and leaves sender handling as described above. Set it to `true` to require the sender mailbox to be `smtp.from`. A matching address keeps the display name you passed, and `replyTo()` is unchanged. A different mailbox is dropped before the SMTP connection and logged at WARN without the address or the body. A `From` or `Sender` header cannot stand in for `from()`. With the option on, `smtp.from` itself has to be one valid email address or the application refuses to start.
 
 ## Templates
 

@@ -1030,6 +1030,50 @@ article.meter {
     }
 }
 
+/* SMTP test */
+.smtp-test {
+    margin: 0;
+}
+
+.smtp-test label {
+    margin-bottom: .375rem;
+    font-size: .8125rem;
+    font-weight: 600;
+}
+
+.smtp-test-row {
+    display: flex;
+    gap: .75rem;
+    align-items: center;
+}
+
+.smtp-test-row input {
+    flex: 1 1 auto;
+    max-width: 24rem;
+    margin: 0;
+}
+
+.smtp-test-row button {
+    width: auto;
+    margin: 0;
+    white-space: nowrap;
+}
+
+@media (max-width: 575px) {
+    .smtp-test-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .smtp-test-row input {
+        max-width: none;
+    }
+
+    .smtp-test-row button {
+        width: 100%;
+    }
+}
+
 /* Failures */
 .table-card p.empty {
     margin: 0;

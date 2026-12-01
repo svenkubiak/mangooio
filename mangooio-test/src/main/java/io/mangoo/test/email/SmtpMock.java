@@ -22,7 +22,10 @@ public class SmtpMock {
         this.config = Objects.requireNonNull(config, Required.CONFIG);
     }
 
-    public void start() {
+    public synchronized void start() {
+        if (this.greenMail != null && this.greenMail.isRunning()) {
+            return;
+        }
         if (Application.inDevMode() || Application.inTestMode()) {
             this.greenMail = new GreenMail(new ServerSetup(this.config.getSmtpPort(), this.config.getSmtpHost(), SMTP_SERVER_NAME));
             this.greenMail.start();

@@ -2,6 +2,9 @@
 
 Unreleased
 
+* Added `smtp.enforceConfiguredFrom` (default `false`)(svenkubiak)
+* The admin dashboard can send one test mail to an address entered on the page and shows whether the SMTP server accepted it (svenkubiak)
+* Mail delivery failures are logged without the exception, its message, or the SMTP response. (svenkubiak)
 * Version bumps (svenkubiak)
   * jose-jwt 10.10 -&gt; 10.11
   * awaitility 4.3.0 -&gt; 4.4.0

@@ -3,11 +3,13 @@ package io.mangoo.email;
 import io.mangoo.constants.Default;
 import io.mangoo.constants.Required;
 import io.mangoo.core.Config;
+import io.mangoo.enums.MailDelivery;
 import jakarta.activation.DataHandler;
 import jakarta.activation.FileDataSource;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import jakarta.mail.*;
+import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
@@ -26,10 +28,21 @@ import java.util.Map.Entry;
 @Singleton
 public class PostOffice {
     private static final Logger LOG = LogManager.getLogger(PostOffice.class);
+    private static final String REJECTED_SENDER = "Rejected mail because the sender address is not the configured sender";
+    private static final String REJECTED_CONFIGURED_SENDER = "Rejected mail because the configured sender address is invalid";
+    private static final String FAILURE_TIMEOUT = "connection or read timeout";
+    private static final String FAILURE_AUTHENTICATION = "authentication failure";
+    private static final String FAILURE_REJECTION = "SMTP rejection";
+    private static final String FAILURE_MESSAGING = "messaging failure";
+    private static final String FAILURE_DELIVERY = "delivery failure";
+    private static final Set<String> SENDER_HEADERS = Set.of("from", "sender", "resent-from", "resent-sender", "return-path");
+    // Per sending thread, so a failure log cannot re-enter through an SMTP appender on the same thread.
+    private static final ThreadLocal<Boolean> REPORTING_FAILURE = new ThreadLocal<>();
     private final Session session;
     private final String defaultFrom;
     private final int connectionTimeout;
     private final int readTimeout;
+    private final boolean enforceConfiguredFrom;
 
     @Inject
     public PostOffice(Config config) {
@@ -37,32 +50,36 @@ public class PostOffice {
         this.defaultFrom = config.getSmtpFrom();
         this.connectionTimeout = config.getSmtpConnectionTimeout();
         this.readTimeout = config.getSmtpReadTimeout();
+        this.enforceConfiguredFrom = config.isSmtpEnforceConfiguredFrom();
+        this.session = openSession(config.getSmtpHost(), config.getSmtpPort(), config.getSmtpFrom(), config.getSmtpProtocol(),
+                connectionTimeout, readTimeout, config.isSmtpDebug(), config.isSmtpAuthentication(),
+                config.getSmtpUsername(), config.getSmtpPassword());
+    }
 
-        var properties = new Properties();
-        properties.put("mail.smtp.host", config.getSmtpHost());
-        properties.put("mail.smtp.port", String.valueOf(config.getSmtpPort()));
-        properties.put("mail.from", config.getSmtpFrom());
-        properties.put("mail.debug", String.valueOf(config.isSmtpDebug()));
-        applyTransport(properties, config.getSmtpProtocol(), connectionTimeout, readTimeout);
-
-        Authenticator authenticator = null;
-        if (config.isSmtpAuthentication()) {
-            properties.put("mail.smtp.auth", "true");
-            authenticator = new Authenticator() {
-                @Override
-                protected PasswordAuthentication getPasswordAuthentication() {
-                    return new PasswordAuthentication(config.getSmtpUsername(), config.getSmtpPassword());
-                }
-            };
-        } else {
-            properties.put("mail.smtp.auth", "false");
-        }
-
-        this.session = Session.getInstance(properties, authenticator);
+    PostOffice(String host, int port, String from, String protocol, int connectionTimeout, int readTimeout,
+               boolean debug, boolean authentication, String username, String password, boolean enforceConfiguredFrom) {
+        this.defaultFrom = from;
+        this.connectionTimeout = connectionTimeout;
+        this.readTimeout = readTimeout;
+        this.enforceConfiguredFrom = enforceConfiguredFrom;
+        this.session = openSession(host, port, from, protocol, connectionTimeout, readTimeout, debug, authentication, username, password);
     }
 
     public void send(Mail mail) {
+        deliver(mail);
+    }
+
+    /**
+     * Sends the message on the calling thread.
+     * {@link MailDelivery#ACCEPTED} means the SMTP server accepted it.
+     * Every other result is also written to the log and contains no addresses, credentials or message content.
+     */
+    public MailDelivery deliver(Mail mail) {
         Objects.requireNonNull(mail, Required.MAIL);
+        MailDelivery rejection = senderRejection(mail);
+        if (rejection != null) {
+            return rejection;
+        }
 
         try {
             var mimeMessage = new MimeMessage(session);
@@ -79,9 +96,46 @@ public class PostOffice {
             setAttachments(mail, mimeMessage);
 
             Transport.send(mimeMessage);
+            return MailDelivery.ACCEPTED;
         } catch (IOException | MessagingException | RuntimeException e) {
             logSendFailure(e, connectionTimeout, readTimeout);
+            return deliveryFailure(failureCategory(e));
         }
+    }
+
+    private static MailDelivery deliveryFailure(String category) {
+        return switch (category) {
+            case FAILURE_TIMEOUT -> MailDelivery.TIMEOUT;
+            case FAILURE_AUTHENTICATION -> MailDelivery.AUTHENTICATION;
+            case FAILURE_REJECTION -> MailDelivery.REJECTED;
+            case FAILURE_MESSAGING -> MailDelivery.MESSAGING;
+            default -> MailDelivery.FAILURE;
+        };
+    }
+
+    private Session openSession(String host, int port, String from, String protocol, int connectionTimeout, int readTimeout,
+                                boolean debug, boolean authentication, String username, String password) {
+        var properties = new Properties();
+        properties.put("mail.smtp.host", host);
+        properties.put("mail.smtp.port", String.valueOf(port));
+        properties.put("mail.from", from);
+        properties.put("mail.debug", String.valueOf(debug));
+        applyTransport(properties, protocol, connectionTimeout, readTimeout);
+
+        Authenticator authenticator = null;
+        if (authentication) {
+            properties.put("mail.smtp.auth", "true");
+            authenticator = new Authenticator() {
+                @Override
+                protected PasswordAuthentication getPasswordAuthentication() {
+                    return new PasswordAuthentication(username, password);
+                }
+            };
+        } else {
+            properties.put("mail.smtp.auth", "false");
+        }
+
+        return Session.getInstance(properties, authenticator);
     }
 
     private void applyTransport(Properties properties, String protocol, int connectionTimeout, int readTimeout) {
@@ -105,26 +159,140 @@ public class PostOffice {
         LOG.info("SMTP connection timeout is {} ms and read timeout is {} ms", connectionTimeout, readTimeout);
     }
 
-    private void logSendFailure(Throwable throwable, int connectionTimeout, int readTimeout) {
-        if (causedByTimeout(throwable)) {
-            LOG.error("SMTP connection or read timed out (connection timeout {} ms, read timeout {} ms)",
-                    connectionTimeout, readTimeout, throwable);
-        } else {
-            LOG.error("Failed to send mail", throwable);
+    Properties mailProperties() {
+        return session.getProperties();
+    }
+
+    // Keep aligned with Config.smtpMailbox: one RFC 822 address, display name ignored.
+    static String mailbox(String value) {
+        if (StringUtils.isBlank(value)) {
+            return null;
+        }
+        try {
+            InternetAddress[] parsed = InternetAddress.parse(value, true);
+            if (parsed.length != 1 || parsed[0].isGroup()) {
+                return null;
+            }
+            parsed[0].validate();
+            return parsed[0].getAddress();
+        } catch (AddressException e) {
+            return null;
         }
     }
 
-    private boolean causedByTimeout(Throwable throwable) {
+    private MailDelivery senderRejection(Mail mail) {
+        if (!enforceConfiguredFrom) {
+            return null;
+        }
+        String configured = mailbox(defaultFrom);
+        if (configured == null) {
+            logSenderRejection(REJECTED_CONFIGURED_SENDER);
+            return MailDelivery.INVALID_CONFIGURED_SENDER;
+        }
+        if (StringUtils.isNotBlank(mail.getMailFromAddress()) && !sameMailbox(explicitMailbox(mail), configured)) {
+            logSenderRejection(REJECTED_SENDER);
+            return MailDelivery.REJECTED_SENDER;
+        }
+        if (senderHeaderRejected(mail, configured)) {
+            logSenderRejection(REJECTED_SENDER);
+            return MailDelivery.REJECTED_SENDER;
+        }
+        return null;
+    }
+
+    // Two-argument from() stores the address literally, so a phrase in that argument would not be the mailbox that is sent.
+    private static String explicitMailbox(Mail mail) {
+        String raw = mail.getMailFromAddress();
+        if (StringUtils.isNotBlank(mail.getMailFromName())) {
+            String parsed = mailbox(raw);
+            if (parsed == null || !parsed.equalsIgnoreCase(raw)) {
+                return null;
+            }
+            return parsed;
+        }
+        return mailbox(raw);
+    }
+
+    private static boolean senderHeaderRejected(Mail mail, String configured) {
+        for (Entry<String, String> entry : mail.getMailHeaders().entrySet()) {
+            if (isSenderHeader(entry.getKey()) && !sameMailbox(mailbox(entry.getValue()), configured)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isSenderHeader(String name) {
+        return name != null && SENDER_HEADERS.contains(name.toLowerCase(Locale.ROOT));
+    }
+
+    private static boolean sameMailbox(String candidate, String configured) {
+        return candidate != null && candidate.equalsIgnoreCase(configured);
+    }
+
+    private void logSenderRejection(String message) {
+        if (!beginReport()) {
+            return;
+        }
+        try {
+            LOG.warn(message);
+        } finally {
+            endReport();
+        }
+    }
+
+    void logSendFailure(Throwable throwable, int connectionTimeout, int readTimeout) {
+        if (!beginReport()) {
+            return;
+        }
+        try {
+            String category = failureCategory(throwable);
+            if (FAILURE_TIMEOUT.equals(category)) {
+                LOG.error("SMTP connection or read timed out (connection timeout {} ms, read timeout {} ms)",
+                        connectionTimeout, readTimeout);
+            } else {
+                LOG.error("Failed to send mail ({})", category);
+            }
+        } finally {
+            endReport();
+        }
+    }
+
+    private static boolean beginReport() {
+        if (Boolean.TRUE.equals(REPORTING_FAILURE.get())) {
+            return false;
+        }
+        REPORTING_FAILURE.set(Boolean.TRUE);
+        return true;
+    }
+
+    private static void endReport() {
+        REPORTING_FAILURE.remove();
+    }
+
+    private static String failureCategory(Throwable throwable) {
+        boolean authentication = false;
+        boolean rejection = false;
+        boolean messaging = false;
         var seen = new HashSet<Throwable>();
         var pending = new ArrayDeque<Throwable>();
-        pending.add(throwable);
+        if (throwable != null) {
+            pending.add(throwable);
+        }
         while (!pending.isEmpty()) {
             Throwable current = pending.remove();
             if (!seen.add(current)) {
                 continue;
             }
             if (current instanceof SocketTimeoutException) {
-                return true;
+                return FAILURE_TIMEOUT;
+            }
+            if (current instanceof AuthenticationFailedException) {
+                authentication = true;
+            } else if (current instanceof SendFailedException) {
+                rejection = true;
+            } else if (current instanceof MessagingException) {
+                messaging = true;
             }
             if (current.getCause() != null) {
                 pending.add(current.getCause());
@@ -133,8 +301,16 @@ public class PostOffice {
                 pending.add(messagingException.getNextException());
             }
         }
-
-        return false;
+        if (authentication) {
+            return FAILURE_AUTHENTICATION;
+        }
+        if (rejection) {
+            return FAILURE_REJECTION;
+        }
+        if (messaging) {
+            return FAILURE_MESSAGING;
+        }
+        return FAILURE_DELIVERY;
     }
 
     private void setAttachments(Mail mail, Part part) throws MessagingException {
@@ -213,6 +389,10 @@ public class PostOffice {
 
     private void setHeaders(Mail mail, Part mimeMessage) throws MessagingException {
         for (Entry<String, String> entry : mail.getMailHeaders().entrySet()) {
+            // setFrom writes the sender. A matching header must not add a second From, Sender or Return-Path.
+            if (enforceConfiguredFrom && isSenderHeader(entry.getKey())) {
+                continue;
+            }
             mimeMessage.addHeader(entry.getKey(), entry.getValue());
         }
     }

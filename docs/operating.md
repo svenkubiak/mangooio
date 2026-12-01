@@ -162,7 +162,7 @@ Worker and I/O thread counts are Undertow's own defaults. The framework does not
 
 A form that exceeds the file, parameter, or value limits throws before the controller runs. The response is HTTP 400. An HTML client still receives the built-in 500 page. A JSON `Content-Type` receives `{"error":"<reason>"}`. The body is rejected earlier by `undertow.maxentitysize`, which at the default of 4 MiB is smaller than `form.maxfilesize`. Raise the body limit before a 5 MiB upload can succeed, and raise the proxy's body limit as well.
 
-`smtp.protocol: smtp` fails startup in prod. `smtps` and `smtptls` are allowed. Connect and read timeouts default to 10 seconds and 30 seconds. `0` is rejected. Argon2 concurrency, memory, and the `503` returned when every hashing slot is busy are described in [Configuration](configuration.md#argon2-hashing).
+`smtp.protocol: smtp` fails startup in prod. `smtps` and `smtptls` are allowed. Connect and read timeouts default to 10 seconds and 30 seconds. `0` is rejected. `smtp.enforceConfiguredFrom` defaults to `false`. Set it to `true` only when every message must use the `smtp.from` mailbox; an empty or invalid `smtp.from` then fails startup. A rejected sender is logged without the address or the body. Argon2 concurrency, memory, and the `503` returned when every hashing slot is busy are described in [Configuration](configuration.md#argon2-hashing).
 
 ## Global response headers
 

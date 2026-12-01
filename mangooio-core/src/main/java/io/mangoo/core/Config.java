@@ -10,6 +10,8 @@ import io.mangoo.persistence.MongoSchema;
 import io.mangoo.utils.internal.MangooUtils;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import jakarta.mail.internet.AddressException;
+import jakarta.mail.internet.InternetAddress;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -206,6 +208,30 @@ public class Config {
         }
     }
 
+    // Enforcement sends every message as this mailbox, so an empty or unusable value cannot wait until the first mail.
+    private void addSmtpFromFailure() {
+        if (isSmtpEnforceConfiguredFrom() && smtpMailbox(getSmtpFrom()) == null) {
+            errors.add("smtp.from must be a valid email address when smtp.enforceConfiguredFrom is enabled");
+        }
+    }
+
+    // Keep aligned with PostOffice.mailbox: one RFC 822 address, display name ignored.
+    private static String smtpMailbox(String value) {
+        if (StringUtils.isBlank(value)) {
+            return null;
+        }
+        try {
+            InternetAddress[] parsed = InternetAddress.parse(value, true);
+            if (parsed.length != 1 || parsed[0].isGroup()) {
+                return null;
+            }
+            parsed[0].validate();
+            return parsed[0].getAddress();
+        } catch (AddressException e) {
+            return null;
+        }
+    }
+
     static boolean isSecret(String key) {
         return SECRETS.contains(key) || (key.startsWith(Default.PERSISTENCE_PREFIX) && key.endsWith("." + Key.PERSISTENCE_MONGO_PASSWORD));
     }
@@ -216,7 +242,7 @@ public class Config {
                 .trim();
     }
 
-    /** Fails for unresolved placeholders, an unsupported SMTP protocol and, in prod mode, for secrets written literally into the config.yaml of the classpath. */
+    /** Fails for unresolved placeholders, an unsupported SMTP protocol, a non-positive SMTP timeout, an unusable smtp.from when enforcement is enabled and, in prod mode, for secrets written literally into the config.yaml of the classpath. */
     public void validate() {
         String smtpProtocolFailure = smtpProtocolFailure(getSmtpProtocol(), Application.getMode());
         if (smtpProtocolFailure != null) {
@@ -224,6 +250,7 @@ public class Config {
         }
         addSmtpTimeoutFailure(Key.SMTP_CONNECTION_TIMEOUT, getSmtpConnectionTimeout());
         addSmtpTimeoutFailure(Key.SMTP_READ_TIMEOUT, getSmtpReadTimeout());
+        addSmtpFromFailure();
 
         Set<String> failures = new TreeSet<>(errors);
         if (Application.getMode() == Mode.PROD && !externalConfig) {
@@ -414,6 +441,11 @@ public class Config {
 
     public String getSmtpFrom() {
         return getString(Key.SMTP_FROM, Default.SMTP_FROM);
+    }
+
+    /** When true, an explicit sender must use the mailbox of smtp.from. Defaults to false. */
+    public boolean isSmtpEnforceConfiguredFrom() {
+        return getBoolean(Key.SMTP_ENFORCE_CONFIGURED_FROM, Default.SMTP_ENFORCE_CONFIGURED_FROM);
     }
 
     public String getConnectorHttpHost() {

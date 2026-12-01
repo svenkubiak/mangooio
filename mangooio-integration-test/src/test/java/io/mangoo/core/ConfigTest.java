@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -1246,6 +1247,84 @@ class ConfigTest {
         assertThat(config.getErrors(), hasItem("smtp.connection.timeout must be greater than 0 milliseconds, but is 0"));
         assertThat(config.getErrors(), hasItem("smtp.read.timeout must be greater than 0 milliseconds, but is -1"));
         assertThat(config.isValid(), equalTo(false));
+    }
+
+    @Test
+    void testSmtpEnforceConfiguredFromDefaultsToFalse() {
+        // when
+        Config config = Application.getInstance(Config.class);
+
+        // then
+        assertThat(config.isSmtpEnforceConfiguredFrom(), equalTo(false));
+    }
+
+    @Test
+    void testSmtpEnforceConfiguredFromIsConfigurable() {
+        // when
+        createTempConfig(ImmutableMap.of("smtp.enforceConfiguredFrom", "true"));
+        Config config = new Config();
+
+        // then
+        assertThat(config.isSmtpEnforceConfiguredFrom(), equalTo(true));
+    }
+
+    @Test
+    void testMissingSmtpFromUsesTheDefaultWhenEnforcementIsEnabled() {
+        // when
+        createTempConfig(ImmutableMap.of("smtp.enforceConfiguredFrom", "true"));
+        Config config = new Config();
+        config.validate();
+
+        // then
+        assertThat(config.getSmtpFrom(), equalTo(Default.SMTP_FROM));
+        assertThat(config.isValid(), equalTo(true));
+        assertThat(config.getErrors(), empty());
+    }
+
+    @Test
+    void testValidSmtpFromPassesWhenEnforcementIsEnabled() {
+        // when
+        createTempConfig(ImmutableMap.of(
+                "smtp.enforceConfiguredFrom", "true",
+                "smtp.from", "mangoo <noreply@mangoo.local>"));
+        Config config = new Config();
+        config.validate();
+
+        // then
+        assertThat(config.isValid(), equalTo(true));
+        assertThat(config.getErrors(), empty());
+    }
+
+    @Test
+    void testInvalidSmtpFromFailsWhenEnforcementIsEnabled() {
+        for (String from : List.of("", "   ", "not-an-email", "a@example.com, b@example.com", "undisclosed-recipients:;")) {
+            // when
+            createTempConfig(ImmutableMap.of(
+                    "smtp.enforceConfiguredFrom", "true",
+                    "smtp.from", from));
+            Config config = new Config();
+            config.validate();
+
+            // then
+            assertThat(config.getSmtpFrom(), equalTo(from));
+            assertThat(config.getErrors(), hasItem("smtp.from must be a valid email address when smtp.enforceConfiguredFrom is enabled"));
+            assertThat(config.isValid(), equalTo(false));
+        }
+    }
+
+    @Test
+    void testInvalidSmtpFromIsIgnoredWhenEnforcementIsDisabled() {
+        // when
+        createTempConfig(ImmutableMap.of(
+                "smtp.enforceConfiguredFrom", "false",
+                "smtp.from", "not-an-email"));
+        Config config = new Config();
+        config.validate();
+
+        // then
+        assertThat(config.isSmtpEnforceConfiguredFrom(), equalTo(false));
+        assertThat(config.isValid(), equalTo(true));
+        assertThat(config.getErrors(), empty());
     }
 
     @Test

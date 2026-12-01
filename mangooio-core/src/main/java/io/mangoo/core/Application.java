@@ -808,11 +808,13 @@ public final class Application {
                             On.get().to("/@admin/scheduler").respondeWith("scheduler"),
                             On.get().to("/@admin/routes").respondeWith("routes"),
                             On.get().to("/@admin/security").respondeWith("security"),
+                            On.get().to("/@admin/smtp").respondeWith("smtp"),
                             On.get().to("/@admin/logout").respondeWith("logout"),
                             On.post().to("/@admin/authenticate").respondeWith("authenticate"),
                             On.post().to("/@admin/verify").respondeWith("verify"),
                             On.post().to("/@admin/cache/clear").respondeWith("clearCache"),
-                            On.post().to("/@admin/metrics/reset").respondeWith("resetMetrics")
+                            On.post().to("/@admin/metrics/reset").respondeWith("resetMetrics"),
+                            On.post().to("/@admin/smtp/test").respondeWith("sendTestMail").withBlocking()
                     );
         }
 

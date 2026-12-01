@@ -74,6 +74,7 @@ public final class Default {
     public static final long SESSION_COOKIE_TOKEN_EXPIRES = 3600;
     public static final Boolean SMTP_AUTHENTICATION = Boolean.FALSE;
     public static final Boolean SMTP_DEBUG = Boolean.FALSE;
+    public static final Boolean SMTP_ENFORCE_CONFIGURED_FROM = Boolean.FALSE;
     public static final String SMTP_FROM = "mangoo <noreply@mangoo.local>";
     public static final String SMTP_HOST = "localhost";
     public static final int SMTP_PORT = 25;
