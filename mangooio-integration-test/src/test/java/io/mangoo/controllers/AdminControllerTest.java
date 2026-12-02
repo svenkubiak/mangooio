@@ -398,7 +398,7 @@ class AdminControllerTest {
         assertThat(response.getHeader("Location"), equalTo("/@admin/smtp"));
         assertThat(smtpPage(admin, response).getContent(), containsString("Test mail to " + recipient + " was accepted by the SMTP server."));
         MimeMessage message = await().atMost(Duration.ofSeconds(5)).until(() -> received(recipient), notNullValue());
-        assertThat(message.getSubject(), equalTo("mangoo I/O SMTP test"));
+        assertThat(message.getSubject(), equalTo(Application.getInstance(Config.class).getApplicationName() + " SMTP Test"));
         assertThat(((InternetAddress) message.getFrom()[0]).getAddress(), equalTo("noreply@mangoo.local"));
     }
 

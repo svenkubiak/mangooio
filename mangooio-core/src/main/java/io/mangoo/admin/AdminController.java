@@ -49,7 +49,6 @@ public class AdminController {
     private static final String ADMIN_CACHE = "/@admin/cache";
     private static final String ADMIN_TWO_FACTOR = "/@admin/twofactor";
     private static final int MAILBOX_LIMIT = 254;
-    private static final String TEST_MAIL_SUBJECT = "mangoo I/O SMTP test";
     private static final String TEST_MAIL_BODY = "This message confirms that the SMTP server accepted mail from this application.";
     private final CacheProvider cacheProvider;
     private final AdminActions adminActions;
@@ -297,11 +296,16 @@ public class AdminController {
 
         MailDelivery delivery = postOffice.deliver(Mail.newMail()
                 .to(recipient)
-                .subject(TEST_MAIL_SUBJECT)
+                .subject(testMailSubject())
                 .textMessage(TEST_MAIL_BODY));
         reportTestMail(flash, delivery, recipient);
 
         return Response.redirect(ADMIN_SMTP);
+    }
+
+    private String testMailSubject() {
+        String name = StringUtils.defaultString(config.getApplicationName()).replaceAll("[\\r\\n]+", " ").trim();
+        return name + " SMTP Test";
     }
 
     private static void reportTestMail(Flash flash, MailDelivery delivery, String recipient) {
