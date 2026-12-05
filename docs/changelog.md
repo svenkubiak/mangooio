@@ -9,6 +9,7 @@ Unreleased
   * jose-jwt 10.10 -&gt; 10.11
   * awaitility 4.3.0 -&gt; 4.4.0
   * greenmail 2.1.15 -&gt; 2.1.16
+  * mongdo-driver-sync 5.15.0 -&gt; 5.16.0
 
 ## Version 11.1.3
 

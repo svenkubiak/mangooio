@@ -329,7 +329,7 @@
 			<dependency>
 				<groupId>org.mongodb</groupId>
 				<artifactId>mongodb-driver-sync</artifactId>
-				<version>5.15.0</version>
+				<version>5.16.0</version>
 			</dependency>
 			<dependency>
 				<groupId>net.glxn</groupId>
@@ -459,7 +459,7 @@
 			<dependency>
 				<groupId>io.github.classgraph</groupId>
 				<artifactId>classgraph</artifactId>
-				<version>6.0.2</version>
+				<version>6.0.3</version>
 			</dependency>
 			<dependency>
 				<groupId>org.mockito</groupId>
