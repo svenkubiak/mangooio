@@ -10,6 +10,7 @@ Unreleased
   * awaitility 4.3.0 -&gt; 4.4.0
   * greenmail 2.1.15 -&gt; 2.1.16
   * mongdo-driver-sync 5.15.0 -&gt; 5.16.0
+  * classgraph 6.0.2 -&gt; 6.0.3
 
 ## Version 11.1.3
 
