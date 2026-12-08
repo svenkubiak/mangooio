@@ -1,6 +1,6 @@
 ## Version 11.1.4
 
-Unreleased
+Released at 08.12.2026
 
 * Added 'smtp.enforceConfiguredFrom' (default 'false') (svenkubiak)
 * The admin dashboard can send one test mail to an address entered on the page and shows whether the SMTP server accepted it. The subject is the application name followed by ` SMTP Test` (svenkubiak)
@@ -8,7 +8,7 @@ Unreleased
 * Version bumps (svenkubiak)
   * jose-jwt 10.10 -&gt; 10.11
   * awaitility 4.3.0 -&gt; 4.4.0
-  * greenmail 2.1.15 -&gt; 2.1.16
+  * greenmail 2.1.15 -&gt; 2.1.17
   * mongdo-driver-sync 5.15.0 -&gt; 5.16.0
   * classgraph 6.0.2 -&gt; 6.0.3
 
