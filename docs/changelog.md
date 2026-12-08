@@ -1,4 +1,4 @@
-## Version 11.1.4
+## Version 11.2.0
 
 Released at 08.12.2026
 
