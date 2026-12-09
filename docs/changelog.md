@@ -1,3 +1,11 @@
+## Version 11.2.1
+
+unreleased
+
+* Version bumps (svenkubiak)
+  * tika-core 4.2.0 -&gt; 4.3.0
+  * mongdo-driver-sync 5.16.0 -&gt; 5.17.0
+
 ## Version 11.2.0
 
 Released at 08.12.2026
