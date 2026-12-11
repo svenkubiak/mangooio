@@ -5,6 +5,7 @@ unreleased
 * Version bumps (svenkubiak)
   * tika-core 4.2.0 -&gt; 4.3.0
   * mongdo-driver-sync 5.16.0 -&gt; 5.17.0
+  * nimbus-jose-jwt 10.11 -&gt; 10.11.1
 
 ## Version 11.2.0
 
@@ -17,7 +18,7 @@ Released at 08.12.2026
   * jose-jwt 10.10 -&gt; 10.11
   * awaitility 4.3.0 -&gt; 4.4.0
   * greenmail 2.1.15 -&gt; 2.1.17
-  * mongdo-driver-sync 5.15.0 -&gt; 5.16.0
+  * mongdo-driver-sync 5.15.0 -&gt; 5.16.0 
   * classgraph 6.0.2 -&gt; 6.0.3
 
 ## Version 11.1.3
