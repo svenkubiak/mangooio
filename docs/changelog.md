@@ -6,6 +6,9 @@ unreleased
   * tika-core 4.2.0 -&gt; 4.3.0
   * mongdo-driver-sync 5.16.0 -&gt; 5.17.0
   * nimbus-jose-jwt 10.11 -&gt; 10.11.1
+  * otp-java 2.2.0 -&gt; 3.0.0
+
+[Full Changelog](https://github.com/svenkubiak/mangooio/compare/11.2.0...11.2.1)
 
 ## Version 11.2.0
 
@@ -21,11 +24,15 @@ Released at 08.12.2026
   * mongdo-driver-sync 5.15.0 -&gt; 5.16.0 
   * classgraph 6.0.2 -&gt; 6.0.3
 
+[Full Changelog](https://github.com/svenkubiak/mangooio/compare/11.1.3...11.2.0)
+
 ## Version 11.1.3
 
 Released at 27.11.2026
 
 * A controller that runs on an I/O thread for longer than `application.iothread.warnafter` (default 1000 ms, 0 disables it) logs a warning with HTTP method, controller method, duration and thread (svenkubiak)
+
+[Full Changelog](https://github.com/svenkubiak/mangooio/compare/11.1.2...11.1.3)
 
 ## Version 11.1.2
 
@@ -34,6 +41,8 @@ Released at 26.11.2026
 * **Behaviour change** A small JSON POST, PUT or PATCH runs its controller on a worker again, as before 11.1.0 (svenkubiak)
 * Version bumps (svenkubiak)
   * hibernate-validator 9.1.6.Final -&gt; 9.2.0.Final
+
+[Full Changelog](https://github.com/svenkubiak/mangooio/compare/11.1.1...11.11.2)
 
 ## Version 11.1.1
 
