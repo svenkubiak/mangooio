@@ -7,6 +7,8 @@ unreleased
   * mongdo-driver-sync 5.16.0 -&gt; 5.17.0
   * nimbus-jose-jwt 10.11 -&gt; 10.11.1
   * otp-java 2.2.0 -&gt; 3.0.0
+  * jackson 3.3.0 -&gt; 3.3.1
+  * greenmail 2.1.17 -&gt; 2.1.18
 
 [Full Changelog](https://github.com/svenkubiak/mangooio/compare/11.2.0...11.2.1)
 
