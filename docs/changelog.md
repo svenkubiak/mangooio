@@ -1,6 +1,6 @@
 ## Version 11.2.1
 
-unreleased
+Released at 14.12.2026
 
 * Version bumps (svenkubiak)
   * tika-core 4.2.0 -&gt; 4.3.0
