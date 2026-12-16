@@ -1,3 +1,12 @@
+## Version 11.2.2
+
+Released at 16.12.2026
+
+* `Crypto#generateHybridKey` returns a Base64 private key for X25519 and ML-KEM-768. `hybridPublicKey` reads the public key out of it. `hybridEncrypt` and `hybridDecrypt` combine an ephemeral X25519 exchange, ML-KEM-768 and AES-256-GCM. HKDF-SHA-256 mixes both shared secrets (svenkubiak)
+* **Deprecation** `Crypto#generateKeyPair`, `encrypt` and `decrypt` with `PublicKey` or `PrivateKey`, `getPublicKeyFromString` and `getPrivateKeyFromString` are RSA-3072 OAEP. Use the hybrid methods. Removed in version 12 (svenkubiak)
+
+[Full Changelog](https://github.com/svenkubiak/mangooio/compare/11.2.1...11.2.2)
+
 ## Version 11.2.1
 
 Released at 14.12.2026

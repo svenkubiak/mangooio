@@ -112,4 +112,8 @@ Argument.requireNonBlank(value, "value");
 
 ## Crypto
 
-`io.mangoo.crypto.Crypto` encrypts strings with AES-256-GCM. The key is SHA-256 of the secret after non-ASCII characters are stripped, and at least 32 characters have to remain. `encrypt(String, String)` and `decrypt(String, String)` return `null` on failure. They do not throw. RSA is 3072-bit `RSA/None/OAEPWITHSHA-512ANDMGF1PADDING` and throws the checked `MangooEncryptionException`. `generateKeyPair()`, `getKeyAsString(Key)`, `getPrivateKeyFromString` (PKCS#8 Base64), and `getPublicKeyFromString` (X.509 Base64) are the key helpers.
+`io.mangoo.crypto.Crypto` encrypts strings with AES-256-GCM. The key is SHA-256 of the secret after non-ASCII characters are stripped, and at least 32 characters have to remain. `encrypt(String, String)` and `decrypt(String, String)` return `null` on failure. They do not throw.
+
+`generateHybridKey()` creates an X25519 and ML-KEM-768 private key and returns it as Base64. The public key is inside that value. `hybridPublicKey` reads it back out. `hybridEncrypt` and `hybridDecrypt` take those strings. They combine an ephemeral X25519 exchange, ML-KEM-768 and AES-256-GCM. HKDF-SHA-256 mixes both shared secrets, so the ciphertext stays confidential when one of the two algorithms is broken. The ciphertext string is Base64. These methods throw the checked `MangooEncryptionException`. The key strings are a container of their own, not X.509 or PKCS#8.
+
+`generateKeyPair()`, `encrypt` and `decrypt` with `PublicKey` or `PrivateKey`, `getPublicKeyFromString` and `getPrivateKeyFromString` are RSA-3072 OAEP. They are deprecated and removed in version 12. `getKeyAsString(Key)` still Base64-encodes a `java.security.Key`.

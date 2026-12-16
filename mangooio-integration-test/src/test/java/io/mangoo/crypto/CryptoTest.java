@@ -60,6 +60,7 @@ class CryptoTest {
     }
     
     @Test
+    @SuppressWarnings("deprecation")
     void testDecryptWithPublicAndPrivateKey() throws Exception {
         //given
         Crypto crypto = Application.getInstance(Crypto.class);
@@ -81,6 +82,7 @@ class CryptoTest {
     }
     
     @Test
+    @SuppressWarnings("deprecation")
     void testGetPublicKeyFromString() throws Exception {
         //given
         Crypto crypto = Application.getInstance(Crypto.class);
@@ -175,6 +177,7 @@ class CryptoTest {
     }
 
     @Test
+    @SuppressWarnings("deprecation")
     void testNullPublicKeyIsRejected() {
         //given
         Crypto crypto = Application.getInstance(Crypto.class);
@@ -188,6 +191,7 @@ class CryptoTest {
     }
 
     @Test
+    @SuppressWarnings("deprecation")
     void testNullPrivateKeyIsRejected() {
         //given
         Crypto crypto = Application.getInstance(Crypto.class);
