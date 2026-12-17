@@ -1,15 +1,14 @@
 package io.mangoo.email;
 
-import io.mangoo.constants.Default;
 import io.mangoo.constants.Required;
 import io.mangoo.core.Config;
 import io.mangoo.enums.MailDelivery;
+import io.mangoo.enums.SmtpProtocol;
 import jakarta.activation.DataHandler;
 import jakarta.activation.FileDataSource;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import jakarta.mail.*;
-import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
@@ -40,6 +39,7 @@ public class PostOffice {
     private static final ThreadLocal<Boolean> REPORTING_FAILURE = new ThreadLocal<>();
     private final Session session;
     private final String defaultFrom;
+    private final Mailbox configuredMailbox;
     private final int connectionTimeout;
     private final int readTimeout;
     private final boolean enforceConfiguredFrom;
@@ -48,6 +48,7 @@ public class PostOffice {
     public PostOffice(Config config) {
         Objects.requireNonNull(config, Required.CONFIG);
         this.defaultFrom = config.getSmtpFrom();
+        this.configuredMailbox = Mailbox.parse(defaultFrom);
         this.connectionTimeout = config.getSmtpConnectionTimeout();
         this.readTimeout = config.getSmtpReadTimeout();
         this.enforceConfiguredFrom = config.isSmtpEnforceConfiguredFrom();
@@ -59,6 +60,7 @@ public class PostOffice {
     PostOffice(String host, int port, String from, String protocol, int connectionTimeout, int readTimeout,
                boolean debug, boolean authentication, String username, String password, boolean enforceConfiguredFrom) {
         this.defaultFrom = from;
+        this.configuredMailbox = Mailbox.parse(from);
         this.connectionTimeout = connectionTimeout;
         this.readTimeout = readTimeout;
         this.enforceConfiguredFrom = enforceConfiguredFrom;
@@ -139,19 +141,17 @@ public class PostOffice {
     }
 
     private void applyTransport(Properties properties, String protocol, int connectionTimeout, int readTimeout) {
-        String normalized = protocol == null ? "" : protocol.trim().toLowerCase(Locale.ENGLISH);
-        switch (normalized) {
-            case Default.SMTP_PROTOCOL -> {
+        switch (SmtpProtocol.require(protocol)) {
+            case SMTPS -> {
                 properties.put("mail.smtp.ssl.enable", "true");
                 properties.put("mail.smtp.ssl.checkserveridentity", "true");
             }
-            case Default.SMTP_PROTOCOL_STARTTLS -> {
+            case STARTTLS -> {
                 properties.put("mail.smtp.starttls.enable", "true");
                 properties.put("mail.smtp.starttls.required", "true");
                 properties.put("mail.smtp.ssl.checkserveridentity", "true");
             }
-            case Default.SMTP_PROTOCOL_CLEAR -> {} // accepted in dev and test only; Config.validate rejects it in prod
-            default -> throw new IllegalArgumentException("smtp.protocol must be smtps, smtptls or smtp");
+            case CLEAR -> {} // accepted in dev and test only; Config.validate rejects it in prod
         }
 
         properties.put("mail.smtp.connectiontimeout", Integer.toString(connectionTimeout));
@@ -163,37 +163,24 @@ public class PostOffice {
         return session.getProperties();
     }
 
-    // Keep aligned with Config.smtpMailbox: one RFC 822 address, display name ignored.
     static String mailbox(String value) {
-        if (StringUtils.isBlank(value)) {
-            return null;
-        }
-        try {
-            InternetAddress[] parsed = InternetAddress.parse(value, true);
-            if (parsed.length != 1 || parsed[0].isGroup()) {
-                return null;
-            }
-            parsed[0].validate();
-            return parsed[0].getAddress();
-        } catch (AddressException e) {
-            return null;
-        }
+        Mailbox parsed = Mailbox.parse(value);
+        return parsed == null ? null : parsed.address();
     }
 
     private MailDelivery senderRejection(Mail mail) {
         if (!enforceConfiguredFrom) {
             return null;
         }
-        String configured = mailbox(defaultFrom);
-        if (configured == null) {
+        if (configuredMailbox == null) {
             logSenderRejection(REJECTED_CONFIGURED_SENDER);
             return MailDelivery.INVALID_CONFIGURED_SENDER;
         }
-        if (StringUtils.isNotBlank(mail.getMailFromAddress()) && !sameMailbox(explicitMailbox(mail), configured)) {
+        if (StringUtils.isNotBlank(mail.getMailFromAddress()) && !configuredMailbox.matches(explicitMailbox(mail))) {
             logSenderRejection(REJECTED_SENDER);
             return MailDelivery.REJECTED_SENDER;
         }
-        if (senderHeaderRejected(mail, configured)) {
+        if (senderHeaderRejected(mail, configuredMailbox)) {
             logSenderRejection(REJECTED_SENDER);
             return MailDelivery.REJECTED_SENDER;
         }
@@ -201,21 +188,18 @@ public class PostOffice {
     }
 
     // Two-argument from() stores the address literally, so a phrase in that argument would not be the mailbox that is sent.
-    private static String explicitMailbox(Mail mail) {
+    private static Mailbox explicitMailbox(Mail mail) {
         String raw = mail.getMailFromAddress();
-        if (StringUtils.isNotBlank(mail.getMailFromName())) {
-            String parsed = mailbox(raw);
-            if (parsed == null || !parsed.equalsIgnoreCase(raw)) {
-                return null;
-            }
-            return parsed;
+        Mailbox parsed = Mailbox.parse(raw);
+        if (StringUtils.isNotBlank(mail.getMailFromName()) && (parsed == null || !parsed.address().equalsIgnoreCase(raw))) {
+            return null;
         }
-        return mailbox(raw);
+        return parsed;
     }
 
-    private static boolean senderHeaderRejected(Mail mail, String configured) {
+    private static boolean senderHeaderRejected(Mail mail, Mailbox configured) {
         for (Entry<String, String> entry : mail.getMailHeaders().entrySet()) {
-            if (isSenderHeader(entry.getKey()) && !sameMailbox(mailbox(entry.getValue()), configured)) {
+            if (isSenderHeader(entry.getKey()) && !configured.matches(Mailbox.parse(entry.getValue()))) {
                 return true;
             }
         }
@@ -224,10 +208,6 @@ public class PostOffice {
 
     private static boolean isSenderHeader(String name) {
         return name != null && SENDER_HEADERS.contains(name.toLowerCase(Locale.ROOT));
-    }
-
-    private static boolean sameMailbox(String candidate, String configured) {
-        return candidate != null && candidate.equalsIgnoreCase(configured);
     }
 
     private void logSenderRejection(String message) {

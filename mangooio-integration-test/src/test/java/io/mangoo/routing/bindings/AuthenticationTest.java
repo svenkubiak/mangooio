@@ -354,7 +354,47 @@ class AuthenticationTest {
 
         //then
         assertThat(authentication.hasSubject(), equalTo(false));
+        assertThat(authentication.isTwoFactor(), equalTo(false));
         assertThat(authentication.isValid(), equalTo(false));
+    }
+
+    @Test
+    void testLogoutEndsTheSession() {
+        Authentication authentication = Authentication.create();
+        authentication.login("foo");
+
+        authentication.logout();
+
+        assertThat(authentication.hasSubject(), equalTo(true));
+        assertThat(authentication.isValid(), equalTo(false));
+        assertThat(authentication.isLogout(), equalTo(true));
+    }
+
+    @Test
+    void testLoginReplacesLogout() {
+        Authentication authentication = Authentication.create();
+        authentication.login("foo");
+        authentication.logout();
+
+        authentication.login("bar");
+
+        assertThat(authentication.getSubject(), equalTo("bar"));
+        assertThat(authentication.isLogout(), equalTo(false));
+        assertThat(authentication.isValid(), equalTo(true));
+    }
+
+    @Test
+    void testInvalidateEndsTheSessionUntilTheNextLogin() {
+        Authentication authentication = Authentication.create();
+        authentication.login("foo");
+        authentication.invalidate();
+
+        assertThat(authentication.isValid(), equalTo(false));
+
+        authentication.login("foo");
+
+        assertThat(authentication.isInvalid(), equalTo(false));
+        assertThat(authentication.isValid(), equalTo(true));
     }
 
     @Test

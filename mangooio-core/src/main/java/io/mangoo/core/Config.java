@@ -5,13 +5,13 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.mangoo.constants.Const;
 import io.mangoo.constants.Default;
 import io.mangoo.constants.Key;
+import io.mangoo.email.Mailbox;
 import io.mangoo.enums.Mode;
+import io.mangoo.enums.SmtpProtocol;
 import io.mangoo.persistence.MongoSchema;
 import io.mangoo.utils.internal.MangooUtils;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
-import jakarta.mail.internet.AddressException;
-import jakarta.mail.internet.InternetAddress;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -187,18 +187,7 @@ public class Config {
 
     // smtps and smtptls are encrypted. smtp is cleartext and exists for the test server, so production refuses it.
     static String smtpProtocolFailure(String protocol, Mode mode) {
-        String normalized = protocol == null ? "" : protocol.trim().toLowerCase(Locale.ENGLISH);
-        if (Default.SMTP_PROTOCOL.equals(normalized) || Default.SMTP_PROTOCOL_STARTTLS.equals(normalized)) {
-            return null;
-        }
-        if (Default.SMTP_PROTOCOL_CLEAR.equals(normalized)) {
-            if (mode == Mode.PROD) {
-                return "smtp.protocol smtp sends mail in cleartext and is only allowed in dev and test";
-            }
-            return null;
-        }
-
-        return "smtp.protocol must be smtps, smtptls or smtp";
+        return SmtpProtocol.failure(protocol, mode);
     }
 
     // A socket timeout of 0 waits forever, so the configured limits have to stay positive.
@@ -210,25 +199,8 @@ public class Config {
 
     // Enforcement sends every message as this mailbox, so an empty or unusable value cannot wait until the first mail.
     private void addSmtpFromFailure() {
-        if (isSmtpEnforceConfiguredFrom() && smtpMailbox(getSmtpFrom()) == null) {
+        if (isSmtpEnforceConfiguredFrom() && Mailbox.parse(getSmtpFrom()) == null) {
             errors.add("smtp.from must be a valid email address when smtp.enforceConfiguredFrom is enabled");
-        }
-    }
-
-    // Keep aligned with PostOffice.mailbox: one RFC 822 address, display name ignored.
-    private static String smtpMailbox(String value) {
-        if (StringUtils.isBlank(value)) {
-            return null;
-        }
-        try {
-            InternetAddress[] parsed = InternetAddress.parse(value, true);
-            if (parsed.length != 1 || parsed[0].isGroup()) {
-                return null;
-            }
-            parsed[0].validate();
-            return parsed[0].getAddress();
-        } catch (AddressException e) {
-            return null;
         }
     }
 

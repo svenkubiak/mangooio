@@ -304,6 +304,30 @@ class ResponseTest {
     }
 
     @Test
+    void testLatestBodyReplacesThePreviousOne() {
+        Path path = Path.of("/does/not/have/to/exist/archive.zip");
+
+        Response fileThenBinary = Response.ok().bodyFile(path).bodyBinary(new byte[] {1});
+        assertThat(fileThenBinary.isFile(), equalTo(false));
+        assertThat(fileThenBinary.getFileBody(), nullValue());
+        assertThat(fileThenBinary.isBinary(), equalTo(true));
+
+        Response binaryThenText = Response.ok().bodyBinary(new byte[] {1}).bodyText("plain");
+        assertThat(binaryThenText.isBinary(), equalTo(false));
+        assertThat(binaryThenText.getBinaryBody(), nullValue());
+        assertThat(binaryThenText.getBody(), equalTo("plain"));
+
+        Response redirectThenFile = Response.redirect("/gone").bodyFile(path);
+        assertThat(redirectThenFile.isRedirect(), equalTo(false));
+        assertThat(redirectThenFile.getRedirectTo(), nullValue());
+        assertThat(redirectThenFile.isFile(), equalTo(true));
+
+        Response fileThenRender = Response.ok().bodyFile(path).render();
+        assertThat(fileThenRender.isFile(), equalTo(false));
+        assertThat(fileThenRender.isRendered(), equalTo(true));
+    }
+
+    @Test
     void testAndFileBodyWithNull() {
         //given
         Response response = Response.ok();

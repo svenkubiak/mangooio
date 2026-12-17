@@ -194,6 +194,7 @@ public class Response {
 
     public Response template(String template) {
         Objects.requireNonNull(template, Required.TEMPLATE);
+        asRendered();
         this.template = template;
         rendered = true;
 
@@ -211,6 +212,7 @@ public class Response {
 
     public Response render(String name, Object object) {
         Objects.requireNonNull(name, Required.NAME);
+        asRendered();
         content.put(name, object);
         rendered = true;
         this.contentType = MediaType.HTML_UTF_8.withoutParameters().toString();
@@ -219,8 +221,8 @@ public class Response {
     }
 
     public Response bodyHtml(String html) {
+        asContent();
         this.contentType = MediaType.HTML_UTF_8.withoutParameters().toString();
-        rendered = false;
         assignBody(html);
 
         return this;
@@ -229,8 +231,8 @@ public class Response {
     /** HTML already encoded as UTF-8. Sent from these bytes; {@link #getBody()} decodes them on first read. */
     public Response bodyHtml(byte[] html) {
         Objects.requireNonNull(html, Required.DATA);
+        asContent();
         this.contentType = MediaType.HTML_UTF_8.withoutParameters().toString();
-        rendered = false;
         this.body = null;
         this.jsonBytes = null;
         this.htmlBytes = html;
@@ -240,8 +242,9 @@ public class Response {
 
     /** Content-Type is detected automatically if not set. */
     public Response bodyBinary(byte[] data) {
-        this.binaryBody = Objects.requireNonNull(data, Required.DATA);
-        rendered = false;
+        Objects.requireNonNull(data, Required.DATA);
+        asBinary();
+        this.binaryBody = data;
         binary = true;
 
         return this;
@@ -252,16 +255,17 @@ public class Response {
      * Existence and readability of the path are only checked when the response is sent.
      */
     public Response bodyFile(Path path) {
-        this.fileBody = Objects.requireNonNull(path, Required.PATH);
-        rendered = false;
+        Objects.requireNonNull(path, Required.PATH);
+        asFile();
+        this.fileBody = path;
         file = true;
 
         return this;
     }
 
     public Response bodyDefault() {
+        asContent();
         this.contentType = MediaType.HTML_UTF_8.withoutParameters().toString();
-        rendered = false;
         switch (statusCode) {
             case StatusCodes.OK:
                 assignBody(Template.ok());
@@ -297,29 +301,29 @@ public class Response {
 
     public Response bodyJson(Object object) {
         Objects.requireNonNull(object, Required.OBJECT);
-
+        asContent();
         assignJson(JsonUtils.toJsonBytes(object));
         return this;
     }
 
     public Response bodyJsonError(String message) {
         Objects.requireNonNull(message, Required.MESSAGE);
-
+        asContent();
         assignJson(JsonUtils.toJsonBytes(Error.of(message, statusCode)));
         return this;
     }
 
     public Response bodyJson(String json) {
         Objects.requireNonNull(json, Required.JSON);
-
+        asContent();
         assignJson(json.getBytes(StandardCharsets.UTF_8));
         return this;
     }
 
     public Response bodyText(String text) {
+        asContent();
         assignBody(text);
         contentType = MediaType.PLAIN_TEXT_UTF_8.withoutParameters().toString();
-        rendered = false;
 
         return this;
     }
@@ -332,8 +336,9 @@ public class Response {
     }
 
     public Response render(Map<String, Object> content) {
-        this.contentType = MediaType.HTML_UTF_8.withoutParameters().toString();
         Objects.requireNonNull(content, Required.CONTENT);
+        asRendered();
+        this.contentType = MediaType.HTML_UTF_8.withoutParameters().toString();
         this.content.putAll(content);
         rendered = true;
 
@@ -341,6 +346,7 @@ public class Response {
     }
 
     public Response render() {
+        asRendered();
         this.contentType = MediaType.HTML_UTF_8.withoutParameters().toString();
         rendered = true;
 
@@ -373,6 +379,55 @@ public class Response {
         disposeCookie(cookieName, true);
 
         return this;
+    }
+
+    // The handler sends exactly one of these. A later call drops the previous one, including a redirect.
+    private void asContent() {
+        clearFile();
+        clearBinary();
+        clearRedirect();
+        rendered = false;
+    }
+
+    private void asFile() {
+        clearBinary();
+        clearRedirect();
+        clearContent();
+        rendered = false;
+    }
+
+    private void asBinary() {
+        clearFile();
+        clearRedirect();
+        clearContent();
+        rendered = false;
+    }
+
+    private void asRendered() {
+        clearFile();
+        clearBinary();
+        clearRedirect();
+    }
+
+    private void clearFile() {
+        file = false;
+        fileBody = null;
+    }
+
+    private void clearBinary() {
+        binary = false;
+        binaryBody = null;
+    }
+
+    private void clearRedirect() {
+        redirect = false;
+        redirectTo = null;
+    }
+
+    private void clearContent() {
+        body = null;
+        htmlBytes = null;
+        jsonBytes = null;
     }
 
     private void assignBody(String value) {

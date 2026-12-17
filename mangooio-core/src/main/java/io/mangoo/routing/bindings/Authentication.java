@@ -113,9 +113,12 @@ public class Authentication {
     
     /**
      * Does not verify any credentials, isValidLogin must be called before.
+     * A login in the same request replaces a logout or invalidation, so the new cookie is the one that is sent.
      */
     public Authentication login(String subject) {
         this.subject = subject;
+        this.loggedOut = false;
+        this.invalid = false;
         // A stale or revoked cookie the browser still sends must not suppress the new one
         this.update = true;
         return this;
@@ -132,7 +135,10 @@ public class Authentication {
     }
     
     public Authentication twoFactorAuthentication(boolean twoFactor) {
-        this.twoFactor = twoFactor;
+        // Without a subject the flag is never read: the handler treats the request as anonymous and no cookie is written.
+        if (!twoFactor || StringUtils.isNotBlank(subject)) {
+            this.twoFactor = twoFactor;
+        }
         return this;
     }
  
@@ -194,9 +200,9 @@ public class Authentication {
         return StringUtils.isNotBlank(subject);
     }
 
-    /** False while a second factor is pending, use this for authorization decisions. */
+    /** False while a second factor is pending, or after logout or invalidate. Use this for authorization decisions. */
     public boolean isValid() {
-        return hasSubject() && !isTwoFactor();
+        return hasSubject() && !isTwoFactor() && !loggedOut && !invalid;
     }
 
     public String getId() {

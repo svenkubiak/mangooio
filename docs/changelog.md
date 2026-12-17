@@ -4,6 +4,9 @@ Released at 16.12.2026
 
 * `Crypto#generateHybridKey` returns a Base64 private key for X25519 and ML-KEM-768. `hybridPublicKey` reads the public key out of it. `hybridEncrypt` and `hybridDecrypt` combine an ephemeral X25519 exchange, ML-KEM-768 and AES-256-GCM. HKDF-SHA-256 mixes both shared secrets (svenkubiak)
 * **Deprecation** `Crypto#generateKeyPair`, `encrypt` and `decrypt` with `PublicKey` or `PrivateKey`, `getPublicKeyFromString` and `getPrivateKeyFromString` are RSA-3072 OAEP. Use the hybrid methods. Removed in version 12 (svenkubiak)
+* A `Response` keeps one body. A later `bodyText`, `bodyHtml`, `bodyJson`, `bodyBinary`, `bodyFile`, `bodyDefault`, `render` or `template` replaces an earlier redirect, file, binary body or rendered template on the same response (svenkubiak)
+* `Authentication#isValid` is false after `logout` or `invalidate`. `login` in the same request clears both. `twoFactorAuthentication(true)` without a subject does not set the second-factor flag (svenkubiak)
+* `smtp.protocol` and the configured mailbox are parsed once. `SmtpProtocol` accepts `smtps`, `smtptls` and `smtp` (cleartext remains refused in prod). `Mailbox` is the shared RFC 822 address used by config validation and mail sending (svenkubiak)
 
 [Full Changelog](https://github.com/svenkubiak/mangooio/compare/11.2.1...11.2.2)
 
