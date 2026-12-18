@@ -33,7 +33,7 @@
 		<maven.compiler.optimze>true</maven.compiler.optimze>
 		<javadoc.version>3.12.0</javadoc.version>
 		<modernizer.version>3.5.0</modernizer.version>
-		<opentelemetry.version>1.68.0</opentelemetry.version>
+		<opentelemetry.version>1.69.1</opentelemetry.version>
 	</properties>
 	<modules>
 		<module>mangooio-core</module>
@@ -260,11 +260,6 @@
 				<groupId>io.opentelemetry.semconv</groupId>
 				<artifactId>opentelemetry-semconv</artifactId>
 				<version>1.45.0</version>
-			</dependency>
-			<dependency>
-				<groupId>io.opentelemetry.instrumentation</groupId>
-				<artifactId>opentelemetry-mongo-3.1</artifactId>
-				<version>2.34.0-alpha</version>
 			</dependency>
 			<dependency>
 				<groupId>com.cronutils</groupId>

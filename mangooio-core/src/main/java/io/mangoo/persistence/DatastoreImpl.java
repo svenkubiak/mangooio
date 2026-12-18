@@ -22,7 +22,6 @@ import io.mangoo.interfaces.persistence.BaseEntity;
 import io.mangoo.interfaces.persistence.Datastore;
 import io.mangoo.utils.PersistenceUtils;
 import io.mangoo.utils.internal.Trace;
-import io.opentelemetry.instrumentation.mongo.v3_1.MongoTelemetry;
 import jakarta.inject.Inject;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
@@ -98,11 +97,11 @@ public class DatastoreImpl implements Datastore {
                     config.getMongoDbName(prefix))
                     .codecRegistry(combinedRegistry);
 
-            // Command spans are only useful when the OTLP exporter is running
             if (config.isOtlpEnable()) {
-                settings.addCommandListener(MongoTelemetry.create(
-                        Objects.requireNonNull(Trace.getOpenTelemetry(config), Required.OPEN_TELEMETRY))
-                        .createCommandListener());
+                settings.addCommandListener(new MongoCommandListener(
+                        Objects.requireNonNull(
+                                Trace.getOpenTelemetry(config),
+                                Required.OPEN_TELEMETRY)));
             }
 
             mongoClient = MongoClients.create(settings.build());

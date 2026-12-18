@@ -396,20 +396,6 @@
 				</exclusion>
 			</exclusions>
 		</dependency>
-        <dependency>
-            <groupId>io.opentelemetry.instrumentation</groupId>
-            <artifactId>opentelemetry-mongo-3.1</artifactId>
-            <exclusions>
-                <exclusion>
-                    <groupId>io.opentelemetry</groupId>
-                    <artifactId>opentelemetry-api</artifactId>
-                </exclusion>
-				<exclusion>
-					<groupId>io.opentelemetry.semconv</groupId>
-					<artifactId>opentelemetry-semconv</artifactId>
-				</exclusion>
-            </exclusions>
-        </dependency>
 	</dependencies>
 	<build>
 		<resources>

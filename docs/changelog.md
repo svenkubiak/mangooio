@@ -2,11 +2,12 @@
 
 Released at 16.12.2026
 
-* `Crypto#generateHybridKey` returns a Base64 private key for X25519 and ML-KEM-768. `hybridPublicKey` reads the public key out of it. `hybridEncrypt` and `hybridDecrypt` combine an ephemeral X25519 exchange, ML-KEM-768 and AES-256-GCM. HKDF-SHA-256 mixes both shared secrets (svenkubiak)
-* **Deprecation** `Crypto#generateKeyPair`, `encrypt` and `decrypt` with `PublicKey` or `PrivateKey`, `getPublicKeyFromString` and `getPrivateKeyFromString` are RSA-3072 OAEP.(svenkubiak)
-* A `Response` keeps one body. A later `bodyText`, `bodyHtml`, `bodyJson`, `bodyBinary`, `bodyFile`, `bodyDefault`, `render` or `template` replaces an earlier redirect, file, binary body or rendered template on the same response (svenkubiak)
-* `Authentication#isValid` is false after `logout` or `invalidate`. `login` in the same request clears both. `twoFactorAuthentication(true)` without a subject does not set the second-factor flag (svenkubiak)
-* `smtp.protocol` and the configured mailbox are parsed once. `SmtpProtocol` accepts `smtps`, `smtptls` and `smtp` (cleartext remains refused in prod). `Mailbox` is the shared RFC 822 address used by config validation and mail sending (svenkubiak)
+* Added hybrid post-quantum encryption using X25519, ML-KEM-768, AES-256-GCM and HKDF-SHA-256 (svenkubiak)
+* **Deprecation** Deprecated legacy RSA-3072 OAEP methods in `Crypto` (svenkubiak)
+* Fixed `Response` to consistently replace previously configured response bodies and redirects (svenkubiak)
+* Fixed authentication state handling for login, logout, invalidation and two-factor authentication (svenkubiak)
+* Centralized SMTP protocol and RFC 822 mailbox parsing and validation (svenkubiak)
+* Replaced experimental MongoDB instrumentation with a native command listener using the stable OpenTelemetry API, ensuring compatibility with OpenTelemetry 1.69.1 (svenkubiak)
 
 [Full Changelog](https://github.com/svenkubiak/mangooio/compare/11.2.1...11.2.2)
 
