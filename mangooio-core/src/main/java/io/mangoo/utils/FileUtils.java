@@ -19,6 +19,8 @@ public final class FileUtils {
     private static final String [] UNITS = new String[] { "B", "kB", "MB", "GB", "TB" };
     private static final int CONVERSION = 1024;
     private static final Tika TIKA = new Tika();
+    private static final ThreadLocal<DecimalFormat> DF = ThreadLocal.withInitial(() -> new DecimalFormat("#,##0.#"));
+    private static final long MAX_READ_SIZE = 10 * 1024 * 1024;
 
     private FileUtils() {}
 
@@ -51,8 +53,13 @@ public final class FileUtils {
             return "0";
         }
 
-        int index = (int) (Math.log10(size) / Math.log10(CONVERSION));
-        return new DecimalFormat("#,##0.#").format(size / Math.pow(CONVERSION, index)) + " " + UNITS[index];
+        int index = 0;
+        double value = size;
+        while (value >= CONVERSION && index < UNITS.length - 1) {
+            value /= CONVERSION;
+            index++;
+        }
+        return DF.get().format(value) + " " + UNITS[index];
     }
 
     /**
@@ -61,14 +68,17 @@ public final class FileUtils {
     public static String readFileToString(Path path) {
         Objects.requireNonNull(path, Required.PATH);
 
-        var content = Strings.EMPTY;
         try {
-            content = Files.readString(path);
+            if (Files.size(path) > MAX_READ_SIZE) {
+                LOG.warn("File too large to read into string: {}", path);
+                return Strings.EMPTY;
+            }
+            return Files.readString(path);
         } catch (IOException e) {
             // An unreadable file yields an empty string
         }
 
-        return content;
+        return Strings.EMPTY;
     }
 
     /**

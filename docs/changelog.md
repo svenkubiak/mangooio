@@ -8,6 +8,8 @@ Released at 16.12.2026
 * Fixed authentication state handling for login, logout, invalidation and two-factor authentication (svenkubiak)
 * Centralized SMTP protocol and RFC 822 mailbox parsing and validation (svenkubiak)
 * Replaced experimental MongoDB instrumentation with a native command listener using the stable OpenTelemetry API, ensuring compatibility with OpenTelemetry 1.69.1 (svenkubiak)
+* Optimized `PrettyTime` formatting by caching instances per locale (svenkubiak)
+* Modernized `Argument` utility to use native Java 11+ `String.isBlank()` and removed redundant checks (svenkubiak)
 
 [Full Changelog](https://github.com/svenkubiak/mangooio/compare/11.2.1...11.2.2)
 
