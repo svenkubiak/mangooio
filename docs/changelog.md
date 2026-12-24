@@ -1,6 +1,6 @@
 ## Version 11.2.2
 
-Released at 16.12.2026
+Unreleased
 
 * Added hybrid post-quantum encryption using X25519, ML-KEM-768, AES-256-GCM and HKDF-SHA-256 (svenkubiak)
 * **Deprecation** Deprecated legacy RSA-3072 OAEP methods in `Crypto` (svenkubiak)
@@ -10,6 +10,9 @@ Released at 16.12.2026
 * Replaced experimental MongoDB instrumentation with a native command listener using the stable OpenTelemetry API, ensuring compatibility with OpenTelemetry 1.69.1 (svenkubiak)
 * Optimized `PrettyTime` formatting by caching instances per locale (svenkubiak)
 * Modernized `Argument` utility to use native Java 11+ `String.isBlank()` and removed redundant checks (svenkubiak)
+* Version bumps (svenkubiak)
+  * java-uuid-generator 5.2.0 -&gt; 5.2.1
+  * classgraph 6.0.3 -&gt; 6.0.4
 
 [Full Changelog](https://github.com/svenkubiak/mangooio/compare/11.2.1...11.2.2)
 

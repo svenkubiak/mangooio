@@ -244,7 +244,7 @@
 			<dependency>
 				<groupId>com.fasterxml.uuid</groupId>
 				<artifactId>java-uuid-generator</artifactId>
-				<version>5.2.0</version>
+				<version>5.2.1</version>
 			</dependency>
 			<dependency>
 				<groupId>io.undertow</groupId>
@@ -349,7 +349,7 @@
 			<dependency>
 				<groupId>com.squareup.okio</groupId>
 				<artifactId>okio</artifactId>
-				<version>3.18.2</version>
+				<version>3.19.0</version>
 			</dependency>
 			<dependency>
 				<groupId>com.launchdarkly</groupId>
@@ -454,7 +454,7 @@
 			<dependency>
 				<groupId>io.github.classgraph</groupId>
 				<artifactId>classgraph</artifactId>
-				<version>6.0.3</version>
+				<version>6.0.4</version>
 			</dependency>
 			<dependency>
 				<groupId>org.mockito</groupId>
