@@ -112,6 +112,7 @@ public final class Required {
     public static final String CLOCK = "clock can not be null";
     public static final String TICKER = "ticker can not be null";
     public static final String SINCE = "since can not be null";
+    public static final String NAMESPACE = "namespace can be null";
 
     private Required() {
     }

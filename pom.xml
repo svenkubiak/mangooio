@@ -33,6 +33,7 @@
 		<maven.compiler.optimze>true</maven.compiler.optimze>
 		<javadoc.version>3.12.0</javadoc.version>
 		<modernizer.version>3.5.0</modernizer.version>
+		<maven.source.verasion>3.5.0</maven.source.verasion>
 		<opentelemetry.version>1.69.1</opentelemetry.version>
 	</properties>
 	<modules>
@@ -130,7 +131,7 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-source-plugin</artifactId>
-					<version>3.4.0</version>
+					<version>${maven.source.verasion}</version>
 					<executions>
 						<execution>
 							<id>attach-sources</id>
@@ -245,6 +246,11 @@
 				<groupId>com.fasterxml.uuid</groupId>
 				<artifactId>java-uuid-generator</artifactId>
 				<version>5.2.1</version>
+			</dependency>
+			<dependency>
+				<groupId>com.github.f4b6a3</groupId>
+				<artifactId>ulid-creator</artifactId>
+				<version>5.2.4</version>
 			</dependency>
 			<dependency>
 				<groupId>io.undertow</groupId>
@@ -593,7 +599,7 @@
 					<plugin>
 						<groupId>org.apache.maven.plugins</groupId>
 						<artifactId>maven-source-plugin</artifactId>
-						<version>3.5.0</version>
+						<version>${maven.source.verasion}</version>
 						<executions>
 							<execution>
 								<id>attach-sources</id>

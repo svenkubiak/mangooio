@@ -1,6 +1,7 @@
 package io.mangoo.utils;
 
 import io.mangoo.TestExtension;
+import io.mangoo.constants.Required;
 import io.mangoo.core.Application;
 import io.mangoo.core.Config;
 import io.mangoo.crypto.Argon2Settings;
@@ -14,22 +15,25 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
+import org.junit.jupiter.api.parallel.ResourceLock;
 
 import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
-import java.util.Base64;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.stream.IntStream;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 @ExtendWith({TestExtension.class})
 @Execution(ExecutionMode.CONCURRENT)
 class CommonUtilsTest {
+    private static final UUID DNS_NAMESPACE = UUID.fromString("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
+    private static final int ID_SAMPLE_SIZE = 1_000;
 
     @BeforeAll
     static void registerSerializableTypes() {
@@ -250,6 +254,30 @@ class CommonUtilsTest {
     }
 
     @Test
+    void testHexSHA3_512() {
+        //given
+        String data = "test-data";
+
+        //when
+        String hash = CommonUtils.hexSHA3_512(data);
+
+        //then
+        assertThat(hash, equalTo("5196a85e2963e0006fde0f5e289172239e7ba456a311a5066a4a4335e5dabfb0"
+                + "8faac91ca3ba50a0b9605ee07b39558303ec7a976a3157d6bfd66ecd25c755e9"));
+    }
+
+    @Test
+    void testHexSHA3_512NullData() {
+        //given
+        String data = null;
+
+        //when & then
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> CommonUtils.hexSHA3_512(data));
+        assertThat(exception.getMessage(), containsString(Required.DATA));
+    }
+
+    @Test
     void testSerializeToBase64NullObject() {
         //given
         Serializable object = null;
@@ -403,12 +431,153 @@ class CommonUtilsTest {
     }
 
     @Test
+    void testUuidV4() {
+        //when
+        String uuid = CommonUtils.uuidV4();
+
+        //then
+        assertCanonicalUuid(uuid, 4);
+        assertUniqueIdentifiers(CommonUtils::uuidV4, value -> assertCanonicalUuid(value, 4));
+    }
+
+    @Test
+    void testUuidV5WithUuidNamespace() {
+        //given
+        UUID namespace = DNS_NAMESPACE;
+        String name = "www.example.com";
+
+        //when
+        String uuid = CommonUtils.uuidV5(namespace, name);
+
+        //then - RFC 9562, Appendix A.4
+        assertCanonicalUuid(uuid, 5);
+        assertThat(uuid, equalTo("2ed6657d-e927-568b-95e1-2665a8aea6a2"));
+    }
+
+    @Test
+    void testUuidV5WithStringNamespace() {
+        //given
+        String namespace = DNS_NAMESPACE.toString();
+        String name = "www.example.com";
+
+        //when
+        String uuid = CommonUtils.uuidV5(namespace, name);
+
+        //then
+        assertCanonicalUuid(uuid, 5);
+        assertThat(uuid, equalTo("2ed6657d-e927-568b-95e1-2665a8aea6a2"));
+    }
+
+    @Test
+    void testUuidV5IsDeterministic() {
+        //given
+        String name = "customer-4711";
+        String expected = CommonUtils.uuidV5(DNS_NAMESPACE, name);
+
+        //when
+        var identifiers = IntStream.range(0, ID_SAMPLE_SIZE)
+                .parallel()
+                .mapToObj(index -> CommonUtils.uuidV5(DNS_NAMESPACE, name))
+                .toList();
+
+        //then
+        assertThat(identifiers, everyItem(equalTo(expected)));
+        assertThat(CommonUtils.uuidV5(DNS_NAMESPACE.toString(), name), equalTo(expected));
+    }
+
+    @Test
+    void testUuidV5WithDifferentNames() {
+        //when
+        String first = CommonUtils.uuidV5(DNS_NAMESPACE, "customer-4711");
+        String second = CommonUtils.uuidV5(DNS_NAMESPACE, "customer-4712");
+
+        //then
+        assertThat(first, not(equalTo(second)));
+    }
+
+    @Test
+    void testUuidV5WithDifferentNamespaces() {
+        //given
+        UUID urlNamespace = UUID.fromString("6ba7b811-9dad-11d1-80b4-00c04fd430c8");
+        String name = "example.com";
+
+        //when
+        String first = CommonUtils.uuidV5(DNS_NAMESPACE, name);
+        String second = CommonUtils.uuidV5(urlNamespace, name);
+
+        //then
+        assertThat(first, not(equalTo(second)));
+    }
+
+    @Test
+    void testUuidV5WithUnicodeName() {
+        //given
+        String name = "caf\u00e9";
+
+        //when
+        String uuid = CommonUtils.uuidV5(DNS_NAMESPACE, name);
+
+        //then - independently calculated using UTF-8
+        assertThat(uuid, equalTo("5e2e2331-a683-5e18-b56d-666e31574b41"));
+    }
+
+    @Test
+    void testUuidV5WithEmptyName() {
+        //when
+        String uuid = CommonUtils.uuidV5(DNS_NAMESPACE, "");
+
+        //then
+        assertCanonicalUuid(uuid, 5);
+        assertThat(uuid, equalTo("4ebd0208-8328-5d69-8c44-ec50939c0967"));
+    }
+
+    @Test
+    void testUuidV5WithNullUuidNamespace() {
+        //when & then
+        NullPointerException exception = assertThrows(NullPointerException.class,
+                () -> CommonUtils.uuidV5((UUID) null, "example.com"));
+        assertThat(exception.getMessage(), equalTo(Required.NAMESPACE));
+    }
+
+    @Test
+    void testUuidV5WithNullStringNamespace() {
+        //when & then
+        NullPointerException exception = assertThrows(NullPointerException.class,
+                () -> CommonUtils.uuidV5((String) null, "example.com"));
+        assertThat(exception.getMessage(), equalTo(Required.NAMESPACE));
+    }
+
+    @Test
+    void testUuidV5WithNullName() {
+        //when & then
+        NullPointerException exception = assertThrows(NullPointerException.class,
+                () -> CommonUtils.uuidV5(DNS_NAMESPACE, null));
+        assertThat(exception.getMessage(), equalTo(Required.NAME));
+    }
+
+    @Test
+    void testUuidV5WithStringNamespaceAndNullName() {
+        //when & then
+        NullPointerException exception = assertThrows(NullPointerException.class,
+                () -> CommonUtils.uuidV5(DNS_NAMESPACE.toString(), null));
+        assertThat(exception.getMessage(), equalTo(Required.NAME));
+    }
+
+    @Test
+    void testUuidV5WithInvalidNamespace() {
+        //when & then
+        assertThrows(IllegalArgumentException.class,
+                () -> CommonUtils.uuidV5("invalid-uuid", "example.com"));
+    }
+
+    @Test
     void testUuidV6() {
         //when
         String uuid = CommonUtils.uuidV6();
 
         //then
-        assertThat(UUID.fromString(uuid).version(), equalTo(6));
+        assertCanonicalUuid(uuid, 6);
+        assertUniqueIdentifiers(CommonUtils::uuidV6, value -> assertCanonicalUuid(value, 6));
     }
 
     @Test
@@ -417,16 +586,103 @@ class CommonUtilsTest {
         String uuid = CommonUtils.uuidV7();
 
         //then
-        assertThat(UUID.fromString(uuid).version(), equalTo(7));
+        assertCanonicalUuid(uuid, 7);
+        assertUniqueIdentifiers(CommonUtils::uuidV7, value -> assertCanonicalUuid(value, 7));
     }
 
     @Test
-    void testUuidV4() {
+    @ResourceLock("CommonUtils.monotonicUuidV7")
+    void testMonotonicUuidV7() {
         //when
-        String uuid = CommonUtils.uuidV4();
+        String uuid = CommonUtils.monotonicUuidV7();
 
         //then
-        assertThat(UUID.fromString(uuid).version(), equalTo(4));
+        assertCanonicalUuid(uuid, 7);
+        assertUniqueIdentifiers(CommonUtils::monotonicUuidV7, value -> assertCanonicalUuid(value, 7));
+    }
+
+    @Test
+    @ResourceLock("CommonUtils.monotonicUuidV7")
+    void testMonotonicUuidV7IsMonotonicWithinSameMillisecond() {
+        //when & then
+        assertMonotonicIdentifiers(CommonUtils::monotonicUuidV7, 13);
+    }
+
+    @Test
+    void testUlid() {
+        //when
+        String ulid = CommonUtils.ulid();
+
+        //then
+        assertCanonicalUlid(ulid);
+        assertUniqueIdentifiers(CommonUtils::ulid, CommonUtilsTest::assertCanonicalUlid);
+    }
+
+    @Test
+    @ResourceLock("CommonUtils.monotonicUlid")
+    void testMonotonicUlid() {
+        //when
+        String ulid = CommonUtils.monotonicUlid();
+
+        //then
+        assertCanonicalUlid(ulid);
+        assertUniqueIdentifiers(CommonUtils::monotonicUlid, CommonUtilsTest::assertCanonicalUlid);
+    }
+
+    @Test
+    @ResourceLock("CommonUtils.monotonicUlid")
+    void testMonotonicUlidIsMonotonicWithinSameMillisecond() {
+        //when & then
+        assertMonotonicIdentifiers(CommonUtils::monotonicUlid, 10);
+    }
+
+    private static void assertCanonicalUuid(String value, int version) {
+        assertThat(value, notNullValue());
+        assertThat(value.length(), equalTo(36));
+
+        UUID uuid = UUID.fromString(value);
+        assertThat(uuid.toString(), equalTo(value));
+        assertThat(uuid.version(), equalTo(version));
+        assertThat(uuid.variant(), equalTo(2));
+    }
+
+    private static void assertCanonicalUlid(String value) {
+        assertThat(value, notNullValue());
+        assertThat(value.length(), equalTo(26));
+        assertThat(value, matchesPattern("[0-7][0-9A-HJKMNP-TV-Z]{25}"));
+    }
+
+    private static void assertUniqueIdentifiers(Supplier<String> generator, Consumer<String> validator) {
+        // Generate identifiers concurrently; verify their format and uniqueness afterwards.
+        var identifiers = IntStream.range(0, ID_SAMPLE_SIZE)
+                .parallel()
+                .mapToObj(index -> generator.get())
+                .toList();
+
+        identifiers.forEach(validator);
+        assertThat(identifiers.stream().distinct().count(), equalTo((long) ID_SAMPLE_SIZE));
+    }
+
+    private static void assertMonotonicIdentifiers(Supplier<String> generator, int timestampPrefixLength) {
+        String previous = generator.get();
+        int sameTimestampPairs = 0;
+
+        // Compare sequential calls sharing an encoded timestamp. Do not assume the wall clock never moves backwards.
+        for (int index = 1; index < ID_SAMPLE_SIZE; index++) {
+            String current = generator.get();
+            String previousTimestamp = previous.substring(0, timestampPrefixLength);
+            String currentTimestamp = current.substring(0, timestampPrefixLength);
+
+            if (previousTimestamp.equals(currentTimestamp)) {
+                assertThat(current, greaterThan(previous));
+                sameTimestampPairs++;
+            }
+
+            previous = current;
+        }
+
+        // A very slow or heavily loaded runner may produce no same-millisecond pairs.
+        assumeTrue(sameTimestampPairs > 0, "No consecutive identifiers share an encoded timestamp");
     }
 
     @Test

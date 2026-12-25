@@ -1,6 +1,6 @@
 ## Version 11.2.2
 
-Unreleased
+Released at 25.12.2026
 
 * Added hybrid post-quantum encryption using X25519, ML-KEM-768, AES-256-GCM and HKDF-SHA-256 (svenkubiak)
 * **Deprecation** Deprecated legacy RSA-3072 OAEP methods in `Crypto` (svenkubiak)
@@ -10,6 +10,12 @@ Unreleased
 * Replaced experimental MongoDB instrumentation with a native command listener using the stable OpenTelemetry API, ensuring compatibility with OpenTelemetry 1.69.1 (svenkubiak)
 * Optimized `PrettyTime` formatting by caching instances per locale (svenkubiak)
 * Modernized `Argument` utility to use native Java 11+ `String.isBlank()` and removed redundant checks (svenkubiak)
+* Added support for UUIDv5, UUIDv6, UUIDv7, monotonic UUIDv7, ULID and monotonic ULID in CommonUtils (svenkubiak)
+* Optimized identifier generation by reusing thread-safe UUID generators and using native Java UUIDv4 generation (svenkubiak)
+* Deprecation Deprecated hexSHA512() in favor of the correctly named hexSHA3_512() method while maintaining backward compatibility (svenkubiak)
+* Modernized CommonUtils with native Java APIs, reusable encoders, optimized random string generation, generic map copying and simplified resource handling (svenkubiak)
+* Standardized argument validation in CommonUtils using centralized Required constants (svenkubiak)
+* Extended CommonUtils test coverage with RFC 9562 test vectors, concurrent identifier generation, monotonic ordering, deterministic UUID generation and SHA3-512 validation (svenkubiak)
 * Version bumps (svenkubiak)
   * java-uuid-generator 5.2.0 -&gt; 5.2.1
   * classgraph 6.0.3 -&gt; 6.0.4
